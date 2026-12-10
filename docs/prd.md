@@ -175,8 +175,9 @@ Each maps to one or more specs under `openspec/specs/`; that directory is author
 
 - **Dashboard** — counts of specs and changes (active / archived), task completion, plus lifecycle
   stats (avg archived lifecycle, stale active changes).
-- **Specs browser** — alphabetical list with instant filter, detail view with BDD highlighting and a
-  table of contents, revision history, and **spec diff** between change versions.
+- **Specs browser** — a folder tree of spec topics with instant filter, whose collapsed folders are
+  remembered per repository and which can be expanded or collapsed at once; detail view with BDD
+  highlighting and a table of contents, revision history, and **spec diff** between change versions.
 - **Foldable spec sections** — requirements and scenarios render as collapsible sections
   (requirements open, scenarios closed) so a spec opens as an outline carrying its normative
   sentences rather than as a wall of text; Expand all / Collapse all, remembered across specs and
@@ -197,7 +198,10 @@ Each maps to one or more specs under `openspec/specs/`; that directory is author
   anchor are unchanged.
 - **Changes browser** — active and archived changes; each change renders its disk-discovered
   artifacts as tabs (Proposal / Design / Tasks / Specs and any custom-schema artifacts), with
-  user-selectable tab ordering (Last modified / Schema order / A–Z) and a schema badge.
+  user-selectable tab ordering (Last modified / Schema order / A–Z) and a schema badge. In an
+  active change's Specs tab, each MODIFIED requirement is marked against the main spec — scenarios
+  `new` / `changed`, dropped scenarios listed, the requirement `changed` / `same as current spec` /
+  `renamed only` / `not in current spec` — so a reviewer sees what a restated block changes.
 - **Git worktree aggregation** — discovers every worktree of a repo and merges their in-flight
   changes into one view; duplicate active changes are de-duplicated by a git-divergence election
   rather than file timestamps.
