@@ -42,9 +42,11 @@ export interface DemoData {
   // The spec identifier index of the main specs, so that a `[ID]` citation is a link. Optional: a payload
   // built without it shows citations as text.
   specIds?: SpecIdIndex;
-  // A notice that each view shows at its top, and the base URL of a relative link that leaves `openspec/`.
-  // Both optional: a payload built without them changes nothing on the page.
+  // A notice that each view shows at its top, the name of the project that the header shows, and the base URL
+  // of a relative link that leaves `openspec/`. All optional: a payload built without them changes nothing on
+  // the page.
   banner?: string;
+  project?: string;
   linkBase?: string;
 }
 
@@ -60,7 +62,7 @@ export class StaticAdapter implements ApiAdapter {
 
   /** The page options the build embedded (`SiteOptionsContext`). */
   siteOptions(): SiteOptions {
-    return { banner: this.data.banner ?? null, linkBase: this.data.linkBase ?? null };
+    return { banner: this.data.banner ?? null, project: this.data.project ?? null, linkBase: this.data.linkBase ?? null };
   }
 
   // The embedded index is the main specs' only: the static build has no change-specific layer, so a

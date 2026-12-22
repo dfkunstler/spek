@@ -37,6 +37,10 @@ inputs:
     description: "Text that each view shows at its top. Empty shows none."
     required: false
     default: ""
+  project:
+    description: "Name of the project, such as owner/repository. The header shows it in place of the viewer's name. Empty keeps the viewer's name."
+    required: false
+    default: ""
   generate-badges:
     description: "Generate SVG badge files (specs count, open changes, tasks status)"
     required: false
@@ -116,6 +120,7 @@ runs:
         ID_INDEX_PATH_INPUT: ${{ inputs.id-index-path }}
         LINK_BASE_INPUT: ${{ inputs.link-base }}
         BANNER_INPUT: ${{ inputs.banner }}
+        PROJECT_INPUT: ${{ inputs.project }}
       run: |
         REPO_DIR=$(realpath -- "$REPO_PATH_INPUT")
         OUTPUT_DIR=$(dirname -- "$OUTPUT_PATH_INPUT")
@@ -137,6 +142,7 @@ runs:
         fi
         if [[ -n "$LINK_BASE_INPUT" ]]; then OPTIONS+=(--link-base "$LINK_BASE_INPUT"); fi
         if [[ -n "$BANNER_INPUT" ]]; then OPTIONS+=(--banner "$BANNER_INPUT"); fi
+        if [[ -n "$PROJECT_INPUT" ]]; then OPTIONS+=(--project "$PROJECT_INPUT"); fi
         cd .spek-builder
         npx tsx scripts/build-demo.ts \
           --repo-dir "$REPO_DIR" \

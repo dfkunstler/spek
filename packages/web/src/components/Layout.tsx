@@ -11,7 +11,7 @@ import { AggregationScopeControl } from "./AggregationScopeControl";
 export function Layout() {
   const { repoPath } = useRepo();
   const { theme, toggleTheme } = useTheme();
-  const { banner } = useSiteOptions();
+  const { banner, project } = useSiteOptions();
   useFileWatcher();
   const navigate = useNavigate();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -99,7 +99,7 @@ export function Layout() {
             <path d="M 12.8 8.5 L 14.3 7 L 15.8 8.5 L 14.3 10 Z" fill="currentColor" opacity="0.9" />
             <path d="M 16.2 23.5 L 17.7 22 L 19.2 23.5 L 17.7 25 Z" fill="currentColor" opacity="0.7" />
           </svg>
-          spek
+          {project ?? "spek"}
         </span>
         <div className="flex-1 flex justify-center">
           <button
@@ -133,10 +133,13 @@ export function Layout() {
             </svg>
           )}
         </button>
-        {!isMobile && (
+        {!isMobile && project === null && (
           <span className="text-text-muted text-sm font-mono truncate max-w-80" title={repoPath}>
             {repoPath}
           </span>
+        )}
+        {!isMobile && project !== null && (
+          <span className="text-text-muted text-sm truncate max-w-80">Built with spek</span>
         )}
       </header>
 

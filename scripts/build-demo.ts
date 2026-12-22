@@ -71,6 +71,14 @@ function parseBanner(raw: string | undefined): string | undefined {
   return text;
 }
 
+/** The project name for the header (`--project`), or undefined for none. A blank value is an error. */
+function parseProject(raw: string | undefined): string | undefined {
+  if (raw === undefined || raw === "") return undefined;
+  const text = raw.trim();
+  if (text === "") throw new Error("--project is blank");
+  return text;
+}
+
 /**
  * The schemas the demo may publish: `package` plus this repo's committed ones, i.e. what a clean
  * checkout has. `listSchemas` otherwise returns whatever is on the build machine, and `docs/` is
@@ -221,6 +229,7 @@ async function main() {
   const idLinks = specIdLinks(specIds);
   const linkBase = parseLinkBase(getArg("--link-base"));
   const banner = parseBanner(getArg("--banner"));
+  const project = parseProject(getArg("--project"));
 
   const demoData = {
     overview,
@@ -235,6 +244,7 @@ async function main() {
     specIds,
     ...(linkBase !== undefined ? { linkBase } : {}),
     ...(banner !== undefined ? { banner } : {}),
+    ...(project !== undefined ? { project } : {}),
   };
 
   console.log(
