@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { readSpecIdIndex } from "./spec-id-index.js";
+import { readSpecIdIndex, specIdLinks } from "./spec-id-index.js";
+import { scenarioHeadingSlug } from "./spec-ids.js";
 
 function repo(t: TestContext, files: Record<string, string>): string {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "spek-ids-"));
@@ -71,4 +72,24 @@ test("a ledger that cannot be parsed yields no retirements and does not hide dec
 test("a ledger entry that is not an identifier is ignored", (t) => {
   const dir = repo(t, { "openspec/spec-ids.yaml": "retired:\n  - id: nope\n    reason: x\n  - 7\n" });
   assert.deepEqual(readSpecIdIndex(dir).retired, {});
+});
+
+test("specIdLinks gives each requirement and each scenario its own heading target", (t) => {
+  const dir = repo(t, {
+    "openspec/specs/contracts/pagination/spec.md": MAIN,
+    "openspec/changes/c1/specs/a/spec.md": "### Requirement: PRS-015 New\nNew.\n",
+  });
+  const links = specIdLinks(readSpecIdIndex(dir, "c1"));
+  assert.deepEqual(links, [
+    { id: "PRS-004", kind: "requirement", href: "#/specs/contracts/pagination#requirement-prs-004-parse" },
+    { id: "PRS-004.01", kind: "scenario", href: "#/specs/contracts/pagination#scenario-prs-004-01-bytes" },
+  ]);
+});
+
+test("scenarioHeadingSlug names only scenario declarations", () => {
+  assert.equal(scenarioHeadingSlug("Scenario: PRS-004.01 Bytes"), "scenario-prs-004-01-bytes");
+  assert.equal(scenarioHeadingSlug("Scenario: [PRS-004.01] Bytes"), "scenario-prs-004-01-bytes");
+  assert.equal(scenarioHeadingSlug("Requirement: PRS-004 Parse"), null);
+  assert.equal(scenarioHeadingSlug("Scenario: PRS-004 Not a scenario identifier"), null);
+  assert.equal(scenarioHeadingSlug("Scenario: plain title"), null);
 });
