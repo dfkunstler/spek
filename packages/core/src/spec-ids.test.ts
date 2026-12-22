@@ -6,6 +6,8 @@ import {
   parseSpecIdDeclarations,
   splitCitations,
   isSpecId,
+  specIdPrefix,
+  specIdPrefixTopics,
 } from "./spec-ids.js";
 
 const decl = (content: string) => parseSpecIdDeclarations("cap", content, "main");
@@ -115,4 +117,30 @@ test("two sources recording one retirement are merged", () => {
     retired: [[{ id: "X-002", status: "relocated" }], [{ id: "X-002", reason: "moved" }]],
   });
   assert.deepEqual(index.retired["X-002"], { id: "X-002", status: "relocated", reason: "moved" });
+});
+
+test("a prefix belongs to the spec that declares most of its identifiers", () => {
+  const e = (id: string, topic: string) => ({
+    id, kind: "requirement" as const, topic, source: "main" as const, anchor: null, title: "", text: "",
+  });
+  const index = buildSpecIdIndex({
+    declarations: [[e("PRS-001", "document-parsing"), e("PRS-002", "document-parsing"), e("PRS-003", "legacy"), e("BMB-001", "backmatter-builders")]],
+    retired: [[{ id: "OLD-001" }]],
+  });
+  assert.deepEqual(specIdPrefixTopics(index), { PRS: "document-parsing", BMB: "backmatter-builders" });
+});
+
+test("a tied prefix resolves to the lower topic whatever the declaration order", () => {
+  const e = (id: string, topic: string) => ({
+    id, kind: "requirement" as const, topic, source: "main" as const, anchor: null, title: "", text: "",
+  });
+  const a = buildSpecIdIndex({ declarations: [[e("X-001", "b"), e("X-002", "a")]], retired: [] });
+  const b = buildSpecIdIndex({ declarations: [[e("X-002", "a"), e("X-001", "b")]], retired: [] });
+  assert.equal(specIdPrefixTopics(a).X, "a");
+  assert.equal(specIdPrefixTopics(b).X, "a");
+});
+
+test("specIdPrefix takes what precedes the hyphen, scenarios included", () => {
+  assert.equal(specIdPrefix("PRS-004"), "PRS");
+  assert.equal(specIdPrefix("ACCESS-001.02"), "ACCESS");
 });

@@ -5,7 +5,7 @@ import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter } from "react-router-dom";
 import type { SpecIdIndex } from "@spekjs/core/spec-ids";
 import { MarkdownRenderer } from "./MarkdownRenderer";
-import { SpecIdRef } from "./SpecIdRef";
+import { SpecIdRef, EntryBody, RetiredBody } from "./SpecIdRef";
 import { SpecIdIndexContext } from "../contexts/SpecIdIndexContext";
 
 // `[ID]` citations in spec text (spec-id-references). The popover is portalled and opens on pointer or
@@ -103,3 +103,29 @@ test("the SpecIdRef trigger carries no popover attributes while closed", () => {
   );
   assert.ok(!html.includes("aria-describedby"));
 });
+
+test("the hover names the spec a prefix belongs to, for a declared and a retired identifier", () => {
+  const withIndex = (el: ReactElement) =>
+    renderToStaticMarkup(
+      createElement(MemoryRouter, null, createElement(SpecIdIndexContext.Provider, { value: PREFIX_INDEX }, el)),
+    );
+  const entry = withIndex(createElement(EntryBody, { entry: PREFIX_INDEX.entries["PRS-004"] }));
+  assert.match(entry, /data-spec-id-prefix="PRS"[^>]*><span[^>]*>PRS<\/span> · document-parsing/);
+  // The name is the hover's header: it comes before the identifier's own line.
+  assert.ok(entry.indexOf("document-parsing") < entry.indexOf("PRS-004"));
+  const retired = withIndex(createElement(RetiredBody, { retired: PREFIX_INDEX.retired["PRS-001"], index: PREFIX_INDEX }));
+  assert.match(retired, /PRS<\/span> · document-parsing/);
+  // A prefix no heading declares says nothing rather than guessing.
+  const unknown = withIndex(createElement(RetiredBody, { retired: { id: "ZZZ-001" }, index: PREFIX_INDEX }));
+  assert.doesNotMatch(unknown, /data-spec-id-prefix/);
+});
+
+const PREFIX_INDEX: SpecIdIndex = {
+  entries: {
+    "PRS-004": {
+      id: "PRS-004", kind: "requirement", topic: "document-parsing", source: "main",
+      anchor: "requirement-prs-004-x", title: "X", text: "Body.",
+    },
+  },
+  retired: { "PRS-001": { id: "PRS-001", reason: "Folded into PRS-004." } },
+};

@@ -62,6 +62,8 @@ export {
   parseRetiredTable,
   splitCitations,
   isSpecId,
+  specIdPrefix,
+  specIdPrefixTopics,
   EMPTY_SPEC_ID_INDEX,
 } from "./spec-ids.js";
 export type { SpecIdEntry, RetiredEntry, SpecIdIndex } from "./spec-ids.js";
