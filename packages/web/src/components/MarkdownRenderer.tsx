@@ -6,15 +6,20 @@ import {
   type ReactNode,
   createContext,
   useContext,
+  useMemo,
 } from "react";
 import { slugifyHeading, specHeadingLabel } from "@spekjs/core/headings";
 import { specRoute } from "@spekjs/core/spec-topic";
-import { splitCitations, isSpecId } from "@spekjs/core/spec-ids";
+import { splitCitations, isSpecId, scenarioHeadingSlug } from "@spekjs/core/spec-ids";
 import { SpecIdRef, resolveSpecId } from "./SpecIdRef";
 import { useSpecIdIndex } from "../contexts/SpecIdIndexContext";
+import { useSiteOptions } from "../contexts/SiteOptionsContext";
+import { repoLinkUrl } from "../utils/repoLink";
 import { rehypeHighlightNarrow } from "../utils/highlight";
 import { rehypeSpekMermaid, MERMAID_MARKER } from "../utils/mermaidBlocks";
 import { MermaidDiagram } from "./MermaidDiagram";
+import type { DeltaMarks } from "../utils/deltaCompare";
+import { DELTA_MARK_CLASS, DELTA_MARK_LABEL, DELTA_MARK_PROP, isDeltaMark, rehypeSpekDeltaMarks } from "../utils/deltaMarks";
 import {
   rehypeSpekFoldSections,
   type FoldOptions,
@@ -23,6 +28,8 @@ import {
 
 // rehype plugin：為 h2/h3 加上 deterministic id（與 extractHeadings 的 slug 演算法一致）。
 // 在 hast 階段處理可避免 React Strict Mode 的 double render 讓 counter 翻倍。
+// A scenario heading (`h4`) also gets an id, from `scenarioHeadingSlug`. That rule keeps no counter, so it
+// leaves the numbering of the `h2` / `h3` ids as it was.
 
 function hastToText(node: HastNode): string {
   if (node.type === "text") return node.value ?? "";
@@ -46,6 +53,12 @@ function rehypeSpekHeadingIds(options?: { idPrefix?: string }) {
           const dedup = n === 0 ? base : `${base}-${n + 1}`;
           node.properties = node.properties ?? {};
           node.properties.id = `${prefix}${dedup}`;
+        }
+      } else if (node.type === "element" && node.tagName === "h4") {
+        const scenario = scenarioHeadingSlug(hastToText(node));
+        if (scenario) {
+          node.properties = node.properties ?? {};
+          node.properties.id = `${prefix}${scenario}`;
         }
       }
       if (node.children) for (const child of node.children) walk(child);
@@ -113,6 +126,23 @@ interface MarkdownRendererProps {
    * `## ADDED Requirements`），而 proposal / design 的 h2 是內容標題本身，兩者不能共用一套排版。
    */
   specShaped?: boolean;
+  /**
+   * What each modified requirement changes against the main spec (`deltaCompare`), drawn as marks on the
+   * headings they belong to. Only a change's Specs tab passes it, and only for an active change.
+   */
+  deltaMarks?: DeltaMarks;
+  /**
+   * The repository directory of the rendered file (`openspec/specs/auth`). With a `linkBase` from the
+   * site options, a relative link that leaves `openspec/` opens its file under that base. Without either,
+   * links stay as written.
+   */
+  sourceDir?: string;
+}
+
+/** The comparison mark a heading carries, if any, rendered after its text. */
+function DeltaMark({ mark }: { mark: unknown }) {
+  if (!isDeltaMark(mark)) return null;
+  return <span className={DELTA_MARK_CLASS[mark]}>{DELTA_MARK_LABEL[mark]}</span>;
 }
 
 // BDD keyword table.
@@ -227,6 +257,13 @@ function isMarkableSpelling(matched: string, keyword: string, isBareKeyword: boo
  * flows down the render tree to `strong` with no plugin ordering to get right.
  */
 const InHeadingContext = createContext(false);
+
+/**
+ * Where the document being rendered lives in the repository and where the repository's files are
+ * published, so that a relative link that leaves `openspec/` can open its file (`repoLinkUrl`). Null
+ * leaves every link as written.
+ */
+const RepoLinksContext = createContext<{ sourceDir: string; linkBase: string } | null>(null);
 
 interface BddContext {
   /** Inside `<strong>`: emit no weight of our own, inherit instead. */
@@ -376,15 +413,17 @@ function DivOrDiagram(props: ComponentPropsWithoutRef<"div"> & { node?: unknown 
  */
 function Anchor({ href, children }: { href?: string; children?: ReactNode }) {
   const index = useSpecIdIndex();
+  const repoLinks = useContext(RepoLinksContext);
   const inHeading = useContext(InHeadingContext);
   const label = typeof children === "string" ? children : Array.isArray(children) && children.length === 1 && typeof children[0] === "string" ? children[0] : null;
   if (!inHeading && label !== null && isSpecId(label)) {
     const resolved = resolveSpecId(index, label);
     if (resolved) return <SpecIdRef id={label} label={label} resolved={resolved} />;
   }
+  const target = repoLinks ? repoLinkUrl(href, repoLinks.sourceDir, repoLinks.linkBase) : null;
   return (
     <a
-      href={href}
+      href={target ?? href}
       className="text-accent hover:text-accent-hover underline transition-colors"
       target="_blank"
       rel="noopener noreferrer"
@@ -397,7 +436,12 @@ function Anchor({ href, children }: { href?: string; children?: ReactNode }) {
 const H2_CONTENT = "text-xl font-bold mt-6 mb-3 text-text-primary border-b border-border pb-2 scroll-mt-20";
 const H2_STRUCTURAL = "text-base font-semibold uppercase tracking-wide mt-6 mb-3 text-text-secondary scroll-mt-20";
 
-export function MarkdownRenderer({ content, specTopics, idPrefix, fold, specShaped }: MarkdownRendererProps) {
+export function MarkdownRenderer({ content, specTopics, idPrefix, fold, specShaped, deltaMarks, sourceDir }: MarkdownRendererProps) {
+  const { linkBase } = useSiteOptions();
+  const repoLinks = useMemo(
+    () => (sourceDir !== undefined && linkBase !== null ? { sourceDir, linkBase } : null),
+    [sourceDir, linkBase],
+  );
   // 順序不可調換，而且有三個理由：
   //
   // 1. heading id 必須在還是扁平樹時指派，否則 dedup counter 看到的走訪順序會變。
@@ -417,6 +461,9 @@ export function MarkdownRenderer({ content, specTopics, idPrefix, fold, specShap
     // not affect heading-id dedup.
     rehypeHighlightNarrow,
     [rehypeSpekHeadingIds, { idPrefix }],
+    // After ids (it inserts a non-heading node, which the id counter never sees either way) and before
+    // folding, which needs the marks already on the headings it moves into `summary`.
+    [rehypeSpekDeltaMarks, deltaMarks],
   ];
   if (specShaped) rehypePlugins.push([rehypeSpekElideHeadingKeyword]);
   if (fold) rehypePlugins.push([rehypeSpekFoldSections, fold]);
@@ -427,6 +474,7 @@ export function MarkdownRenderer({ content, specTopics, idPrefix, fold, specShap
     // at, and one of them widens the whole page on a phone. A page that overflows makes mobile
     // Safari zoom out to fit, which reads as the layout jumping on every selection.
     <div className="markdown-body [overflow-wrap:anywhere]">
+      <RepoLinksContext.Provider value={repoLinks}>
       <ReactMarkdown
         remarkPlugins={[remarkGfm]}
         rehypePlugins={rehypePlugins}
@@ -446,11 +494,11 @@ export function MarkdownRenderer({ content, specTopics, idPrefix, fold, specShap
           h2({ id, children }) {
             return <h2 id={id} className={specShaped ? H2_STRUCTURAL : H2_CONTENT}><InHeadingContext.Provider value={true}>{children}</InHeadingContext.Provider></h2>;
           },
-          h3({ id, children }) {
-            return <h3 id={id} className="text-lg font-semibold mt-5 mb-2 text-text-primary scroll-mt-20"><InHeadingContext.Provider value={true}>{children}</InHeadingContext.Provider></h3>;
+          h3({ id, children, ...props }) {
+            return <h3 id={id} className="text-lg font-semibold mt-5 mb-2 text-text-primary scroll-mt-20"><InHeadingContext.Provider value={true}>{children}</InHeadingContext.Provider><DeltaMark mark={(props as Record<string, unknown>)[DELTA_MARK_PROP]} /></h3>;
           },
-          h4({ children }) {
-            return <h4 className="text-base font-semibold mt-4 mb-2 text-text-secondary"><InHeadingContext.Provider value={true}>{children}</InHeadingContext.Provider></h4>;
+          h4({ id, children, ...props }) {
+            return <h4 id={id} className="text-base font-semibold mt-4 mb-2 text-text-secondary scroll-mt-20"><InHeadingContext.Provider value={true}>{children}</InHeadingContext.Provider><DeltaMark mark={(props as Record<string, unknown>)[DELTA_MARK_PROP]} /></h4>;
           },
           h5({ children }) {
             return <h5 className="text-sm font-semibold mt-3 mb-1 text-text-secondary"><InHeadingContext.Provider value={true}>{children}</InHeadingContext.Provider></h5>;
@@ -620,6 +668,7 @@ export function MarkdownRenderer({ content, specTopics, idPrefix, fold, specShap
       >
         {content}
       </ReactMarkdown>
+      </RepoLinksContext.Provider>
     </div>
   );
 }

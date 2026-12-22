@@ -21,6 +21,22 @@ inputs:
     description: "spek version/ref to use (tag, branch, or commit SHA)"
     required: false
     default: "master"
+  spek-repository:
+    description: "Repository that spek-version names (owner/name). A fork's action sets its own."
+    required: false
+    default: "spekhq/spek"
+  id-index-path:
+    description: "Write a JSON index of the spec identifiers to this path: an array of {id, kind, href}, where href is the fragment of the HTML file that opens the heading. Empty writes none."
+    required: false
+    default: ""
+  link-base:
+    description: "Base URL (http or https) of the repository's files. A relative link of a spec that leaves openspec/ opens its file under it. Empty leaves such links as written."
+    required: false
+    default: ""
+  banner:
+    description: "Text that each view shows at its top. Empty shows none."
+    required: false
+    default: ""
   generate-badges:
     description: "Generate SVG badge files (specs count, open changes, tasks status)"
     required: false
@@ -40,7 +56,7 @@ runs:
     - name: Checkout spek
       uses: actions/checkout@v7
       with:
-        repository: spekhq/spek
+        repository: ${{ inputs.spek-repository }}
         ref: ${{ inputs.spek-version }}
         path: .spek-builder
 
@@ -97,6 +113,9 @@ runs:
         REPO_PATH_INPUT: ${{ inputs.repo-path }}
         OUTPUT_PATH_INPUT: ${{ inputs.output-path }}
         TITLE_INPUT: ${{ inputs.title }}
+        ID_INDEX_PATH_INPUT: ${{ inputs.id-index-path }}
+        LINK_BASE_INPUT: ${{ inputs.link-base }}
+        BANNER_INPUT: ${{ inputs.banner }}
       run: |
         REPO_DIR=$(realpath -- "$REPO_PATH_INPUT")
         OUTPUT_DIR=$(dirname -- "$OUTPUT_PATH_INPUT")
@@ -108,11 +127,22 @@ runs:
           echo "::error::output-path resolves to a path containing a newline, which cannot be reported as an output"
           exit 1
         fi
+        # An optional input becomes an option only when it has a value. The index path is made absolute
+        # before the `cd`, as the output path is.
+        OPTIONS=()
+        if [[ -n "$ID_INDEX_PATH_INPUT" ]]; then
+          INDEX_DIR=$(dirname -- "$ID_INDEX_PATH_INPUT")
+          mkdir -p -- "$INDEX_DIR"
+          OPTIONS+=(--id-index "$(realpath -- "$INDEX_DIR")/$(basename -- "$ID_INDEX_PATH_INPUT")")
+        fi
+        if [[ -n "$LINK_BASE_INPUT" ]]; then OPTIONS+=(--link-base "$LINK_BASE_INPUT"); fi
+        if [[ -n "$BANNER_INPUT" ]]; then OPTIONS+=(--banner "$BANNER_INPUT"); fi
         cd .spek-builder
         npx tsx scripts/build-demo.ts \
           --repo-dir "$REPO_DIR" \
           --output "$OUTPUT" \
-          --title "$TITLE_INPUT"
+          --title "$TITLE_INPUT" \
+          "${OPTIONS[@]}"
         printf 'html-path=%s\n' "$OUTPUT" >> "$GITHUB_OUTPUT"
 
     - name: Generate badges

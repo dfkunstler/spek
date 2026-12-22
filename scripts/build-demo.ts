@@ -8,6 +8,8 @@ import {
   readChange,
   readSpecAtChange,
   buildGraphData,
+  readSpecIdIndex,
+  specIdLinks,
   listSchemas,
   readSchema,
   groupSchemaUsage,
@@ -41,6 +43,33 @@ function getArg(flag: string): string | undefined {
 const REPO_DIR = getArg("--repo-dir") ? path.resolve(getArg("--repo-dir")!) : ROOT;
 const OUT_FILE = getArg("--output") ? path.resolve(getArg("--output")!) : path.join(ROOT, "docs", "demo.html");
 const PAGE_TITLE = getArg("--title") || "spek — OpenSpec Viewer Demo";
+const ID_INDEX_FILE = getArg("--id-index") ? path.resolve(getArg("--id-index")!) : undefined;
+
+/**
+ * The base URL of the repository's files (`--link-base`), as an `http` or `https` URL with a trailing
+ * slash. Exits with an error for any other value, so that a typo does not publish links to nowhere.
+ */
+function parseLinkBase(raw: string | undefined): string | undefined {
+  if (raw === undefined || raw === "") return undefined;
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error(`--link-base is not a URL: ${JSON.stringify(raw)}`);
+  }
+  if (url.protocol !== "https:" && url.protocol !== "http:") {
+    throw new Error(`--link-base must be an http or https URL: ${JSON.stringify(raw)}`);
+  }
+  return raw.endsWith("/") ? raw : `${raw}/`;
+}
+
+/** The notice for the top of each view (`--banner`), or undefined for none. A blank value is an error. */
+function parseBanner(raw: string | undefined): string | undefined {
+  if (raw === undefined || raw === "") return undefined;
+  const text = raw.trim();
+  if (text === "") throw new Error("--banner is blank");
+  return text;
+}
 
 /**
  * The schemas the demo may publish: `package` plus this repo's committed ones, i.e. what a clean
@@ -186,6 +215,13 @@ async function main() {
     if (result.ok) schemaDetails[summary.name] = deLocalise(result.schema);
   }
 
+  // The identifier index of the main specs. The page turns each `[ID]` citation into a link with it, and
+  // `--id-index` writes the same links to a file for a consumer that links the headings from outside.
+  const specIds = readSpecIdIndex(REPO_DIR);
+  const idLinks = specIdLinks(specIds);
+  const linkBase = parseLinkBase(getArg("--link-base"));
+  const banner = parseBanner(getArg("--banner"));
+
   const demoData = {
     overview,
     specs,
@@ -196,6 +232,9 @@ async function main() {
     graphData,
     schemas,
     schemaDetails,
+    specIds,
+    ...(linkBase !== undefined ? { linkBase } : {}),
+    ...(banner !== undefined ? { banner } : {}),
   };
 
   console.log(
@@ -265,6 +304,12 @@ async function main() {
     // 4. 寫入最終檔案
     fs.mkdirSync(path.dirname(OUT_FILE), { recursive: true });
     fs.writeFileSync(OUT_FILE, html, "utf-8");
+
+    if (ID_INDEX_FILE) {
+      fs.mkdirSync(path.dirname(ID_INDEX_FILE), { recursive: true });
+      fs.writeFileSync(ID_INDEX_FILE, `${JSON.stringify(idLinks, null, 2)}\n`, "utf-8");
+      console.log(`✓ Identifier index: ${ID_INDEX_FILE} (${idLinks.length} identifiers)`);
+    }
 
     const sizeKB = (Buffer.byteLength(html) / 1024).toFixed(1);
     console.log(`\n✓ Demo built: ${OUT_FILE} (${sizeKB} KB)`);

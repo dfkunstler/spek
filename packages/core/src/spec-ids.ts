@@ -8,7 +8,7 @@
 // Two conventions exist in the projects this was written against, and both are accepted without
 // configuration: `### Requirement: BMB-001 Title` and `### Requirement: [ACCESS-001] Title`.
 
-import { extractHeadings } from "./headings.js";
+import { extractHeadings, slugifyHeading } from "./headings.js";
 
 /** An identifier: an uppercase prefix that starts with a letter, three or more digits, and for a scenario `.NN`. */
 const ID_SOURCE = "[A-Z][A-Z0-9]*-\\d{3,}(?:\\.\\d{2,})?";
@@ -97,6 +97,23 @@ const DECLARATION_RE = new RegExp(
   `^(Requirement|Scenario):[ \\t]*(?:\\[(${ID_SOURCE})\\]|(${ID_SOURCE})(?=\\s|$))[ \\t]*(.*)$`,
   "i",
 );
+
+/**
+ * The anchor id that the renderer gives a scenario heading, or null when `text` is not a scenario
+ * declaration. `text` is the whole heading text, keyword included (`Scenario: BMB-001.02 Title`).
+ *
+ * A scenario is an `h4`, and the renderer numbers `h2` and `h3` only, so a scenario has no anchor of its own
+ * from the heading rule. This rule gives one without touching the `h2` / `h3` counter: it is the slug of the
+ * text, which holds the identifier, so no two scenarios of one spec share it.
+ */
+export function scenarioHeadingSlug(text: string): string | null {
+  const declaration = DECLARATION_RE.exec(text.trim());
+  if (!declaration) return null;
+  const id = declaration[2] ?? declaration[3];
+  if (declaration[1].toLowerCase() !== "scenario" || !id.includes(".")) return null;
+  const slug = slugifyHeading(text.trim());
+  return slug === "" ? null : slug;
+}
 
 function splitLines(content: string): string[] {
   return content.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");

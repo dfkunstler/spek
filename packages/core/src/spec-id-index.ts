@@ -8,12 +8,13 @@ import fs from "node:fs";
 import path from "node:path";
 import { parse as parseYaml } from "yaml";
 import { discoverSpecFiles } from "./spec-files.js";
-import { isSafeChangeSlug } from "./spec-topic.js";
+import { compareCodeUnits, isSafeChangeSlug, specRoute } from "./spec-topic.js";
 import {
   buildSpecIdIndex,
   isSpecId,
   parseRetiredTable,
   parseSpecIdDeclarations,
+  scenarioHeadingSlug,
   type RetiredEntry,
   type SpecIdEntry,
   type SpecIdIndex,
@@ -91,4 +92,34 @@ export function readSpecIdIndex(repoDir: string, changeSlug?: string): SpecIdInd
     }
   }
   return buildSpecIdIndex({ declarations, retired: [main.retired, readRetiredLedger(repoDir)] });
+}
+
+/** One link target of the identifier index that a static build publishes. */
+export interface SpecIdLink {
+  id: string;
+  kind: SpecIdEntry["kind"];
+  /**
+   * The fragment that opens the heading of the identifier in the static build, relative to its HTML
+   * file: the hash route of the spec, then the heading anchor (`#/specs/topic#anchor`).
+   */
+  href: string;
+}
+
+/**
+ * The link of each declared identifier of `index`, ordered by identifier. A requirement links its own
+ * heading and a scenario links its own `h4` heading (`scenarioHeadingSlug`), so that no two identifiers
+ * share a target. An entry whose heading has no anchor is left out: the missing link is the signal, and
+ * a consumer that needs every identifier compares the result with the identifiers it expects.
+ * Entries of a change's delta specs (`source` `change`) are left out: the static build shows the main specs.
+ */
+export function specIdLinks(index: SpecIdIndex): SpecIdLink[] {
+  const links: SpecIdLink[] = [];
+  for (const entry of Object.values(index.entries)) {
+    if (entry.source !== "main") continue;
+    const anchor =
+      entry.kind === "scenario" ? scenarioHeadingSlug(`Scenario: ${entry.id} ${entry.title}`) : entry.anchor;
+    if (!anchor) continue;
+    links.push({ id: entry.id, kind: entry.kind, href: `#${specRoute(entry.topic)}#${anchor}` });
+  }
+  return links.sort((a, b) => compareCodeUnits(a.id, b.id));
 }

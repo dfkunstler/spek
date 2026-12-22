@@ -1,6 +1,7 @@
-import { useEffect, useMemo } from "react";
+import { useMemo } from "react";
 import { createHashRouter, RouterProvider } from "react-router-dom";
-import { RepoProvider, useRepo } from "./contexts/RepoContext";
+import { RepoProvider } from "./contexts/RepoContext";
+import { SiteOptionsContext } from "./contexts/SiteOptionsContext";
 import { ThemeProvider } from "./contexts/ThemeContext";
 import { ApiAdapterProvider } from "./api/ApiAdapterContext";
 import { AggregationScopeProvider } from "./contexts/AggregationScopeContext";
@@ -35,19 +36,15 @@ const router = createHashRouter([
 ]);
 
 function DemoAppInner() {
-  const { setRepoPath } = useRepo();
   const adapter = useMemo(() => new StaticAdapter(), []);
-
-  // Layout 需要 repoPath 才會渲染，設一個固定值
-  useEffect(() => {
-    setRepoPath("demo");
-  }, [setRepoPath]);
 
   return (
     <ApiAdapterProvider adapter={adapter}>
-      <AggregationScopeProvider>
-        <RouterProvider router={router} />
-      </AggregationScopeProvider>
+      <SiteOptionsContext.Provider value={adapter.siteOptions()}>
+        <AggregationScopeProvider>
+          <RouterProvider router={router} />
+        </AggregationScopeProvider>
+      </SiteOptionsContext.Provider>
     </ApiAdapterProvider>
   );
 }
@@ -55,7 +52,9 @@ function DemoAppInner() {
 export function DemoApp() {
   return (
     <ThemeProvider>
-      <RepoProvider>
+      {/* Layout needs a repository path to render, and sends the reader to `/` without one. The fixed path
+          is the provider's initial state, so a link to a view opens that view on a first visit. */}
+      <RepoProvider initialPath="demo">
         <DemoAppInner />
       </RepoProvider>
     </ThemeProvider>

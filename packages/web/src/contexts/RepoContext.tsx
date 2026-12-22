@@ -30,9 +30,19 @@ function saveRecentPath(newPath: string) {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(paths.slice(0, MAX_RECENT)));
 }
 
-export function RepoProvider({ children }: { children: ReactNode }) {
+/**
+ * The repository path a provider starts with: the host's fixed path when it has one, else the most recent
+ * path the reader chose, else none. A host with a fixed path must pass it here rather than set it in an
+ * effect: `Layout` sends a reader to `/` while the path is empty, and a child's effect runs before its
+ * parent's, so a path set later has already lost the reader's deep link.
+ */
+export function initialRepoPath(initialPath: string | undefined, recentPaths: string[]): string {
+  return initialPath ?? recentPaths[0] ?? "";
+}
+
+export function RepoProvider({ children, initialPath }: { children: ReactNode; initialPath?: string }) {
   // 預設使用最近一次選過的 repo，使重整或直接貼 URL 時不被踢回選擇頁
-  const [repoPath, setRepoPathState] = useState(() => loadRecentPaths()[0] ?? "");
+  const [repoPath, setRepoPathState] = useState(() => initialRepoPath(initialPath, loadRecentPaths()));
   const [recentPaths, setRecentPaths] = useState(loadRecentPaths);
 
   const setRepoPath = useCallback((path: string) => {
