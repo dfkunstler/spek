@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import { Link, type To } from "react-router-dom";
 import { specRoute } from "@spekjs/core/spec-topic";
 import type { SpecIdEntry, SpecIdIndex, RetiredEntry } from "@spekjs/core/spec-ids";
-import { EMPTY_SPEC_ID_INDEX } from "@spekjs/core/spec-ids";
+import { EMPTY_SPEC_ID_INDEX, specIdPrefix, specIdPrefixTopics } from "@spekjs/core/spec-ids";
 import { MarkdownRenderer } from "./MarkdownRenderer";
 import { SpecIdIndexContext, useSpecIdIndex } from "../contexts/SpecIdIndexContext";
 
@@ -123,9 +123,32 @@ function useReveal() {
   return { open, show, hide, hideNow };
 }
 
-function EntryBody({ entry }: { entry: SpecIdEntry }) {
+/**
+ * What the prefix stands for: `PRS · document-parsing`, the spec whose headings declare it. Shown above
+ * the identifier's own line, as the hover's header, so a reader who meets `[PRS-004]` learns which spec the family belongs to
+ * without leaving the page. Renders nothing for a prefix no heading declares.
+ */
+function PrefixLine({ id, topic }: { id: string; topic: string | undefined }) {
+  if (!topic) return null;
+  return (
+    <p className="text-xs text-text-secondary mb-0.5" data-spec-id-prefix={specIdPrefix(id)}>
+      <span className="font-mono">{specIdPrefix(id)}</span> · {topic}
+    </p>
+  );
+}
+
+function usePrefixTopic(id: string): string | undefined {
+  const index = useSpecIdIndex();
+  // Re-derived only when the index itself is replaced; a page of citations shares one answer.
+  const topics = useMemo(() => specIdPrefixTopics(index), [index]);
+  return topics[specIdPrefix(id)];
+}
+
+export function EntryBody({ entry }: { entry: SpecIdEntry }) {
+  const topic = usePrefixTopic(entry.id);
   return (
     <>
+      <PrefixLine id={entry.id} topic={topic} />
       <p className="font-semibold mb-1">
         <span className="font-mono text-text-secondary">{entry.id}</span> {entry.title}
       </p>
@@ -137,10 +160,12 @@ function EntryBody({ entry }: { entry: SpecIdEntry }) {
   );
 }
 
-function RetiredBody({ retired, index }: { retired: RetiredEntry; index: SpecIdIndex }) {
+export function RetiredBody({ retired, index }: { retired: RetiredEntry; index: SpecIdIndex }) {
+  const topic = usePrefixTopic(retired.id);
   const replacement = retired.replacedBy ? index.entries[retired.replacedBy] : undefined;
   return (
     <>
+      <PrefixLine id={retired.id} topic={topic} />
       <p className="font-semibold mb-1">
         <span className="font-mono text-text-secondary">{retired.id}</span> is retired
         {retired.status ? <span className="text-text-secondary font-normal"> ({retired.status})</span> : null}

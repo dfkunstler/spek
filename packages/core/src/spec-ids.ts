@@ -8,7 +8,7 @@
 // Two conventions exist in the projects this was written against, and both are accepted without
 // configuration: `### Requirement: BMB-001 Title` and `### Requirement: [ACCESS-001] Title`.
 
-import { extractHeadings } from "./headings.js";
+import { extractHeadings, slugifyHeading } from "./headings.js";
 
 /** An identifier: an uppercase prefix that starts with a letter, three or more digits, and for a scenario `.NN`. */
 const ID_SOURCE = "[A-Z][A-Z0-9]*-\\d{3,}(?:\\.\\d{2,})?";
@@ -51,6 +51,43 @@ export function isSpecId(label: string): boolean {
   return ID_RE.test(label);
 }
 
+/** The prefix of an identifier: everything before the hyphen (`PRS` of `PRS-004.02`). */
+export function specIdPrefix(id: string): string {
+  const at = id.indexOf("-");
+  return at < 0 ? id : id.slice(0, at);
+}
+
+/**
+ * Which spec each prefix belongs to, read off where the index declares its identifiers — nothing is
+ * configured, because a project that names a spec's identifiers after it has already said so in the
+ * headings. A prefix declared in several specs (an identifier relocated, a delta over main) belongs to
+ * the one declaring most of them; a tie goes to the lower topic by UTF-16 code unit, so the answer does
+ * not depend on the order the index was built in. A prefix only a retired record mentions has no entry:
+ * nothing says where it lived.
+ */
+export function specIdPrefixTopics(index: SpecIdIndex): Record<string, string> {
+  const counts = new Map<string, Map<string, number>>();
+  for (const entry of Object.values(index.entries)) {
+    const prefix = specIdPrefix(entry.id);
+    const topics = counts.get(prefix) ?? new Map<string, number>();
+    topics.set(entry.topic, (topics.get(entry.topic) ?? 0) + 1);
+    counts.set(prefix, topics);
+  }
+  const out: Record<string, string> = {};
+  for (const [prefix, topics] of counts) {
+    let best: string | undefined;
+    let bestCount = 0;
+    for (const [topic, count] of topics) {
+      if (count > bestCount || (count === bestCount && best !== undefined && topic < best)) {
+        best = topic;
+        bestCount = count;
+      }
+    }
+    if (best !== undefined) out[prefix] = best;
+  }
+  return out;
+}
+
 const FENCE_RE = /^(`{3,}|~{3,})/;
 const ANY_HEADING_RE = /^(#{1,6})[ \t]+(.+?)[ \t]*$/;
 const H23_RE = /^(#{2,3})\s+(.+?)\s*$/;
@@ -60,6 +97,23 @@ const DECLARATION_RE = new RegExp(
   `^(Requirement|Scenario):[ \\t]*(?:\\[(${ID_SOURCE})\\]|(${ID_SOURCE})(?=\\s|$))[ \\t]*(.*)$`,
   "i",
 );
+
+/**
+ * The anchor id that the renderer gives a scenario heading, or null when `text` is not a scenario
+ * declaration. `text` is the whole heading text, keyword included (`Scenario: BMB-001.02 Title`).
+ *
+ * A scenario is an `h4`, and the renderer numbers `h2` and `h3` only, so a scenario has no anchor of its own
+ * from the heading rule. This rule gives one without touching the `h2` / `h3` counter: it is the slug of the
+ * text, which holds the identifier, so no two scenarios of one spec share it.
+ */
+export function scenarioHeadingSlug(text: string): string | null {
+  const declaration = DECLARATION_RE.exec(text.trim());
+  if (!declaration) return null;
+  const id = declaration[2] ?? declaration[3];
+  if (declaration[1].toLowerCase() !== "scenario" || !id.includes(".")) return null;
+  const slug = slugifyHeading(text.trim());
+  return slug === "" ? null : slug;
+}
 
 function splitLines(content: string): string[] {
   return content.replace(/\r\n/g, "\n").replace(/\r/g, "\n").split("\n");

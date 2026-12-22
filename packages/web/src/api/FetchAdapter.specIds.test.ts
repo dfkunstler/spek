@@ -35,7 +35,17 @@ test("a host that cannot supply the index leaves the method undefined", () => {
   assert.equal(adapter.getSpecIds, undefined);
 });
 
-test("StaticAdapter, which has no index yet, need not define it", async () => {
+test("StaticAdapter answers with the index the build embedded, or an empty one", async () => {
   const { StaticAdapter } = await import("./StaticAdapter");
-  assert.equal((StaticAdapter.prototype as { getSpecIds?: unknown }).getSpecIds, undefined);
+  const host = globalThis as unknown as { window?: unknown };
+  const before = host.window;
+  try {
+    const index = { entries: {}, retired: {} };
+    host.window = { __DEMO_DATA__: { specIds: index } };
+    assert.equal(await new StaticAdapter().getSpecIds(), index);
+    host.window = { __DEMO_DATA__: {} };
+    assert.deepEqual(await new StaticAdapter().getSpecIds(), { entries: {}, retired: {} });
+  } finally {
+    host.window = before;
+  }
 });

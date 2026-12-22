@@ -125,6 +125,7 @@ export function SpecDetail() {
                 content={data.content}
                 fold={foldOptionsFor(fold.mode)}
                 specShaped
+                sourceDir={`openspec/specs/${data.topic}`}
               />
             </SpecIdIndexProvider>
           )}

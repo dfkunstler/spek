@@ -56,12 +56,15 @@ export type { Heading } from "./headings.js";
 // 同時由 ./graph-node-id subpath 匯出（node-free），供 browser bundle / 宿主 main process 使用。
 export { changeNodeSlug, specNodeTopic } from "./graph-node-id.js";
 // The spec identifier rule is also on the node-free `./spec-ids` subpath; the index producer is Node-only.
-export { readSpecIdIndex, readRetiredLedger } from "./spec-id-index.js";
+export { readSpecIdIndex, readRetiredLedger, specIdLinks } from "./spec-id-index.js";
+export type { SpecIdLink } from "./spec-id-index.js";
 export {
   parseSpecIdDeclarations,
   parseRetiredTable,
   splitCitations,
   isSpecId,
+  specIdPrefix,
+  specIdPrefixTopics,
   EMPTY_SPEC_ID_INDEX,
 } from "./spec-ids.js";
 export type { SpecIdEntry, RetiredEntry, SpecIdIndex } from "./spec-ids.js";

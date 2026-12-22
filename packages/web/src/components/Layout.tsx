@@ -2,6 +2,7 @@ import { Outlet, useNavigate } from "react-router-dom";
 import { useEffect, useState, useCallback } from "react";
 import { useRepo } from "../contexts/RepoContext";
 import { useTheme } from "../contexts/ThemeContext";
+import { useSiteOptions } from "../contexts/SiteOptionsContext";
 import { useFileWatcher } from "../hooks/useFileWatcher";
 import { Sidebar } from "./Sidebar";
 import { SearchDialog } from "./SearchDialog";
@@ -10,6 +11,7 @@ import { AggregationScopeControl } from "./AggregationScopeControl";
 export function Layout() {
   const { repoPath } = useRepo();
   const { theme, toggleTheme } = useTheme();
+  const { banner } = useSiteOptions();
   useFileWatcher();
   const navigate = useNavigate();
   const [searchOpen, setSearchOpen] = useState(false);
@@ -142,6 +144,15 @@ export function Layout() {
 
       {/* Main content */}
       <main className={`pt-18 p-6 transition-all duration-200 ${isMobile ? "" : collapsed ? "ml-14" : "ml-60"}`}>
+        {banner !== null && (
+          <div
+            role="status"
+            data-spek-banner
+            className="mb-4 rounded border border-border bg-bg-secondary px-4 py-2 text-sm font-medium text-text-primary"
+          >
+            {banner}
+          </div>
+        )}
         <Outlet />
       </main>
 

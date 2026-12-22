@@ -13,6 +13,7 @@ import type {
   SchemasResponse,
   SchemaReadResult,
   SchemaDefinition,
+  SpecIdIndex,
 } from "@spekjs/core";
 import {
   changeSearchDocuments,
@@ -20,7 +21,9 @@ import {
   specSearchDocument,
   type SearchDocument,
 } from "@spekjs/core/search";
+import { EMPTY_SPEC_ID_INDEX } from "@spekjs/core/spec-ids";
 import type { ApiAdapter, AggregationPrefs } from "./types.js";
+import type { SiteOptions } from "../contexts/SiteOptionsContext";
 import { getAggregatePref, setAggregatePref } from "../utils/aggregatePref.js";
 import { getJjWorkspacePref, setJjWorkspacePref } from "../utils/jjWorkspacePref.js";
 
@@ -36,6 +39,13 @@ export interface DemoData {
   // Optional: a demo payload built before schema browsing existed still loads.
   schemas?: SchemasResponse;
   schemaDetails?: Record<string, SchemaDefinition>;
+  // The spec identifier index of the main specs, so that a `[ID]` citation is a link. Optional: a payload
+  // built without it shows citations as text.
+  specIds?: SpecIdIndex;
+  // A notice that each view shows at its top, and the base URL of a relative link that leaves `openspec/`.
+  // Both optional: a payload built without them changes nothing on the page.
+  banner?: string;
+  linkBase?: string;
 }
 
 export class StaticAdapter implements ApiAdapter {
@@ -46,6 +56,17 @@ export class StaticAdapter implements ApiAdapter {
     if (!this.data) {
       throw new Error("Demo data not found. Ensure __DEMO_DATA__ is set.");
     }
+  }
+
+  /** The page options the build embedded (`SiteOptionsContext`). */
+  siteOptions(): SiteOptions {
+    return { banner: this.data.banner ?? null, linkBase: this.data.linkBase ?? null };
+  }
+
+  // The embedded index is the main specs' only: the static build has no change-specific layer, so a
+  // change slug adds nothing.
+  getSpecIds(): Promise<SpecIdIndex> {
+    return Promise.resolve(this.data.specIds ?? EMPTY_SPEC_ID_INDEX);
   }
 
   getOverview(): Promise<OverviewData> {
